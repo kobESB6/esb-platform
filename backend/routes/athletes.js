@@ -7,6 +7,7 @@ const router = express.Router();
 const bcrypt = require('bcrypt');
 const User = require('../models/User');
 const { passwordProblem } = require('../utils/password');
+const { emailProblem } = require('../utils/email');
 const { sanitizeUser } = require('../utils/sanitizeUser');
 const { deepMerge } = require('../utils/deepMerge');
 const { signToken, requireAuth, requireSelf } = require('../middleware/auth');
@@ -60,6 +61,10 @@ router.post('/register', async (req, res) => {
         error: 'name, email, password, primarySport, school, and graduationYear are required'
       });
     }
+    const emailError = emailProblem(email);
+    if (emailError) {
+      return res.status(400).json({ error: emailError });
+    }   
     // Friendly duplicate check (the UNIQUE constraint is the real backstop)
     // Normalize email so stored + looked-up values always match
     const cleanEmail = email.trim().toLowerCase();

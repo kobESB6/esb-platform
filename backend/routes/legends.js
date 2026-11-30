@@ -6,6 +6,7 @@ const router = express.Router();
 const bcrypt = require('bcrypt');
 const User = require('../models/User');
 const { passwordProblem } = require('../utils/password');
+const { emailProblem } = require('../utils/email');
 const { sanitizeUser } = require('../utils/sanitizeUser');
 const { deepMerge } = require('../utils/deepMerge');
 const { signToken, requireAuth, requireSelf } = require('../middleware/auth');
@@ -42,6 +43,10 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({
         error: 'name, email, password, and primarySport are required'
       });
+    }
+    const emailError = emailProblem(email);
+    if (emailError) {
+      return res.status(400).json({ error: emailError });
     }
     const pwError = passwordProblem(password);
     if (pwError) {

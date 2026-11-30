@@ -8,6 +8,7 @@ const bcrypt = require('bcrypt');
 const { v4: uuidv4 } = require('uuid');
 const User = require('../models/User');
 const { passwordProblem } = require('../utils/password');
+const { emailProblem } = require('../utils/email');
 const { sanitizeUser } = require('../utils/sanitizeUser');
 const { signToken, requireAuth, requireSelf } = require('../middleware/auth');
 const { cleanProfile } = require('../utils/publicProfile');
@@ -146,6 +147,10 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({
         error: 'name, email, password, school, sport, and coachType are required'
       });
+    }
+      const emailError = emailProblem(email);
+    if (emailError) {
+      return res.status(400).json({ error: emailError });
     }
         const pwError = passwordProblem(password);
     if (pwError) {

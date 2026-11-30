@@ -23,7 +23,7 @@ st.markdown("""
 st.markdown('<div class="form-title">Log In to Your Account</div>', unsafe_allow_html=True)
 
 # --- Form Inputs ---
-username = st.text_input("Email or Username")
+username = st.text_input("Email")
 password = st.text_input("Password", type="password")
 remember = st.checkbox("Remember me")
 
