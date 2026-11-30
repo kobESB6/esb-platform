@@ -67,14 +67,49 @@ st.markdown('<div class="form-title">Create Your ESB Account</div>', unsafe_allo
 
 # .strip() removes spaces at the start and end, so "  Big C  " saves as "Big C".
 # A name that's only spaces becomes "", which the empty check below catches.
+# --- Role choice: first thing on the page, big and clear ---
+st.subheader("Who are you?", anchor=False)
+role = st.radio(
+    "Who are you?",
+    ["Athlete", "Coach", "Legend"],
+    index=None,
+    horizontal=True,
+    label_visibility="collapsed",
+    captions=["I play a sport", "I coach a team", "I have a story to tell",]
+)
+# --- Athlete level: asked right away, before any personal info ---
+athlete_level = None
+if role == "Athlete":
+    athlete_level = st.radio(
+        "Where do you play right now?",
+        ["Youth (under 13)", "High School", "College"],
+        index=None,
+        horizontal=True,
+    )
+
+# Youth is closed for now: show the message and stop the page here.
+# No name, email, password, or Sign Up button ever shows, so nothing can save.
+if athlete_level == "Youth (under 13)":
+    st.info("A parent needs to create this account — coming soon.")
+    if st.button("Already have an account? Log in here", key="youth_login"):
+        st.switch_page("pages/Login.py")
+    st.stop()
+
+st.divider()
+
 name = st.text_input("Full Name").strip()
 username = st.text_input("Email").strip()   # " marcus@esb.com " → "marcus@esb.com"password 
-role = st.selectbox("Choose a Role", ["Athlete", "Coach", "Legend"])
+
 password = st.text_input("Password", type="password")
 st.caption("At least 15 characters. A short phrase works great, like: turkey day champs 1995")
 
 # --- Role-specific fields (Signature A: the form owns role-shape) ---
 extra = {}
+# Turn the label people see into the value the backend expects.
+if athlete_level == "High School":
+    extra["athleteType"] = "highschool"
+elif athlete_level == "College":
+    extra["athleteType"] = "college"
 if role == "Athlete":
     extra["primarySport"] = st.selectbox("Primary Sport", SPORTS)
     # Position comes from the sport registry, so it always matches the sport card.
@@ -104,6 +139,8 @@ if st.button("Sign Up", key="signup_button"):
     if not name or not username or not password or role not in ["Athlete", "Coach", "Legend"]:
         st.warning("Please fill in all fields and select a role.")
     # Sport must be an actual pick, not the placeholder
+    elif role == "Athlete" and "athleteType" not in extra:
+        st.warning("Please pick where you play right now: High School or College.")
     elif extra.get("primarySport") == "— Select —" or extra.get("sport") == "— Select —":
         st.warning("Please select a sport.")
     # Role-specific text fields must be non-empty

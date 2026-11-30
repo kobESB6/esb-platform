@@ -48,7 +48,7 @@ router.post('/register', async (req, res) => {
   try {
     const {
       name, email, password, primarySport, position,
-      height, weight, school, graduationYear, gpa
+           height, weight, school, graduationYear, gpa, athleteType
     } = req.body;
 
        // Required = identity + searchable essentials only (Option B, Aug 29 2026).
@@ -56,10 +56,15 @@ router.post('/register', async (req, res) => {
     // for overlooked HS athletes. FLAGGED: revisit if completion/search-quality data warrants.
         // Position is optional: some sports (Track & Field) have none.
     if (!name || !email || !password || !primarySport ||
-        !school || !graduationYear) {
+                !school || !graduationYear || !athleteType) {
       return res.status(400).json({
-        error: 'name, email, password, primarySport, school, and graduationYear are required'
+        error: 'name, email, password, primarySport, school, graduationYear, and athleteType are required'
       });
+    }
+       // Only HS and college athletes can sign up. Youth (under 13) needs a
+    // parent-run account, which isn't built yet — so it's turned away here too.
+    if (!['highschool', 'college'].includes(athleteType)) {
+      return res.status(400).json({ error: 'athleteType must be either highschool or college' });
     }
     const emailError = emailProblem(email);
     if (emailError) {
@@ -96,6 +101,7 @@ router.post('/register', async (req, res) => {
       graduationYear,
       gpa: gpa || null,
       recruitingStatus: 'Uncommitted',   // every new athlete starts here (column = only truth)
+      athleteType,                       // 'highschool' | 'college' (column = only truth)
 
       // JSONB — ON THE FIELD
       onTheField: {
@@ -105,7 +111,6 @@ router.post('/register', async (req, res) => {
         weight: weight || null,
         school,
         graduationYear,
-        athleteType: null,
         stats: [],
         awards: [],
         highlights: []

@@ -35,6 +35,13 @@ const User = sequelize.define('User', {
   heightInches:   { type: DataTypes.INTEGER, allowNull: true },   // total inches (5'7" = 67) — sortable/searchable
   weightLbs:      { type: DataTypes.INTEGER, allowNull: true },   // pounds — sortable/searchable
         coachType:      { type: DataTypes.STRING, allowNull: true },   // ← add here: 'highschool' | 'college', null for non-coaches
+  athleteType: {
+    type: DataTypes.STRING,
+    allowNull: true,   // null for coaches, legends, and athletes made before this change
+    validate: {        // youth is NOT allowed yet: parent accounts aren't built
+      isIn: [['highschool', 'college']],
+    },
+  },
   recruitingStatus: {
     type: DataTypes.STRING,
     allowNull: true,   // null for coaches and legends
@@ -66,8 +73,9 @@ const User = sequelize.define('User', {
     { fields: ['graduationYear'] }, // fast recruiting-class filtering
     { fields: ['sportsPlayed'], using: 'gin' },   // ← multi-sport search
     { fields: ['coachType'] },   // fast "get all college coaches"
+    { fields: ['athleteType'] },   // fast "get all high school athletes" (youth never searchable)
     { fields: ['heightInches'] },   // recruiting: filter by height
-        { fields: ['weightLbs'] },      // recruiting: filter by weight
+    { fields: ['weightLbs'] },      // recruiting: filter by weight
     { fields: ['recruitingStatus'] }, // recruiting: filter by commitment
   ],
 });
