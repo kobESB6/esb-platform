@@ -9,6 +9,7 @@ const { passwordProblem } = require('../utils/password');
 const { emailProblem } = require('../utils/email');
 const { sanitizeUser } = require('../utils/sanitizeUser');
 const { deepMerge } = require('../utils/deepMerge');
+const { cleanCareerHistory } = require('../utils/careerHistory');
 const { signToken, requireAuth, requireSelf } = require('../middleware/auth');
 const { cleanProfile } = require('../utils/publicProfile');
 const { attachMediaRoutes } = require('./mediaRoutes');
@@ -231,11 +232,20 @@ router.patch('/:id', requireAuth, requireSelf, async (req, res) => {
       user.sportsPlayed = sportsPlayed;
     }
 
-    // ─── CATEGORY 3: JSONB blobs — shallow spread-merge ───
-    // `{ ...old, ...incoming }` gives a new object reference (Sequelize
-    // dirty-tracking) while keeping keys the client didn't send.
-    // ⚠️ SHALLOW. `offTheField.occupation` is nested — send it whole.
+    // --- CATEGORY 3: JSONB blobs - deep merge ---
+    // deepMerge keeps keys the client didn't send and returns a NEW object
+    // (Sequelize dirty-tracking). Nested objects merge; lists REPLACE whole.
+    // So a list like careerHistory must always be sent in full.
     if (onTheField !== undefined) {
+      // careerHistory: clean every row before it can be saved.
+      // A bad row stops the whole save with a 400 and a plain message.
+      if (onTheField && onTheField.careerHistory !== undefined) {
+        const result = cleanCareerHistory(onTheField.careerHistory);
+        if (result.error) {
+          return res.status(400).json({ error: result.error });
+        }
+        onTheField.careerHistory = result.rows;
+      }
       user.onTheField = deepMerge(user.onTheField, onTheField);
     }
     if (inTheClassroom !== undefined) {
@@ -252,9 +262,9 @@ router.patch('/:id', requireAuth, requireSelf, async (req, res) => {
     // 4. Persist. One UPDATE, only the changed attributes.
     await user.save();
 
-    // 5. Return the updated row, minus the password hash.
-    const { password: _omit, ...safeUser } = user.toJSON();
-    res.json(safeUser);
+    // 5. Return the updated row with every secret removed
+    //    (password hash, reset token, reset token expiry).
+    res.json(sanitizeUser(user));
   } catch (err) {
     console.error('PATCH /api/legends/:id failed:', err);
     res.status(500).json({ error: 'Failed to update legend' });

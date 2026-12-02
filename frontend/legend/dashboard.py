@@ -5,7 +5,8 @@
 import streamlit as st
 import requests
 from legend.edit_profile import (
-    edit_on_the_field,
+       edit_on_the_field,
+    edit_career_history,
     edit_off_the_field,
     edit_mentorship,
     upload_media,
@@ -74,7 +75,15 @@ def show_legend_dashboard():
     career_history = on_field.get("careerHistory", [])
     if career_history:
         for entry in career_history:
-            st.markdown(f"- {entry.get('school')} · {entry.get('sport')} · {entry.get('level')} · {entry.get('yearsStart')}–{entry.get('yearsEnd')}")
+            # Show only the parts that are filled in, joined with " · ".
+            start, end = entry.get("yearsStart"), entry.get("yearsEnd")
+            if start and end:
+                years = f"{start}–{end}"
+            else:
+                years = str(start or end or "")
+            parts = [entry.get("school"), entry.get("team"), entry.get("sport"),
+                     entry.get("level"), years]
+            st.markdown("- " + " · ".join(p for p in parts if p))
     else:
         st.info("No career history added yet.")
 
@@ -138,6 +147,9 @@ def show_legend_dashboard():
 
     with st.expander("✏️ Edit On The Field"):
         edit_on_the_field(user)
+
+    with st.expander("✏️ Edit Career History"):
+        edit_career_history(user)
 
     st.markdown("---")
 

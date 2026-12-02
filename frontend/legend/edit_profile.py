@@ -14,6 +14,7 @@
 #     always send the WHOLE occupation object (same workaround as socialLinks).
 
 import streamlit as st
+import pandas as pd
 from utils.sports import SPORTS
 import requests
 from utils.auth import auth_headers
@@ -42,7 +43,13 @@ def _patch(legend_id, payload, user):
             st.switch_page("pages/RoleRouter.py")   # re-enter via the same path login uses
             return True
         else:
-            st.error(f"Update failed ({response.status_code}): {response.text}")
+            # Show the backend's plain message ("Row 2: pick a sport"),
+            # not the raw JSON. Fall back to the raw text if it isn't JSON.
+            try:
+                message = response.json().get("error") or response.text
+            except (ValueError, AttributeError):
+                message = response.text
+            st.error(f"Couldn't save ({response.status_code}): {message}")
             return False
     except Exception as e:
         st.error(f"Couldn't reach the server: {e}")
@@ -125,6 +132,104 @@ def edit_on_the_field(user):
         if new_list != current_sports:
             payload["sportsPlayed"] = new_list
         _patch(legend_id, payload, user)
+
+
+# ==================================================================
+# CAREER HISTORY  (every school / team / sport a legend played for)
+#   Lives in onTheField.careerHistory — a LIST of rows.
+#   Lists REPLACE whole on save, so we always send every row.
+#   st.data_editor sits INSIDE the form: adding, editing and deleting
+#   rows does not rerun the page. Nothing saves until the button.
+#   Levels must match CAREER_LEVELS in backend/utils/careerHistory.js.
+# ==================================================================
+CAREER_LEVELS = [
+    "Youth", "Middle School", "High School", "Club",
+    "Junior College", "College", "Semi-Pro", "Pro",
+]
+CAREER_COLUMNS = ["school", "team", "sport", "level", "yearsStart", "yearsEnd"]
+
+
+def _career_cell(value):
+    """Blank cells come back as None, NaN or "" — turn them all into None.
+    Text gets trimmed; years become whole numbers."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
+    if pd.isna(value):
+        return None
+    return int(value)
+
+
+def _career_rows(table):
+    """Table -> list of clean row dicts. Fully blank rows are skipped."""
+    rows = []
+    for record in table.to_dict("records"):
+        row = {col: _career_cell(record.get(col)) for col in CAREER_COLUMNS}
+        if any(v is not None for v in row.values()):
+            rows.append(row)
+    return rows
+
+
+def edit_career_history(user):
+    legend_id = _legend_id(user)
+    if not legend_id:
+        return
+
+    on_field   = user.get("onTheField", {}) or {}
+    saved_rows = on_field.get("careerHistory") or []
+
+    # Fixed columns, so the table looks right even with zero rows.
+    table = pd.DataFrame(saved_rows, columns=CAREER_COLUMNS)
+    for col in ["school", "team", "sport", "level"]:
+        table[col] = table[col].astype("object")
+    for col in ["yearsStart", "yearsEnd"]:
+        table[col] = pd.to_numeric(table[col], errors="coerce").astype("Int64")
+
+    max_year = pd.Timestamp.now().year + 1
+
+    st.caption(
+        "One row for each school or team you played for. "
+        "Add a row with the + button above the table. To remove a row, check "
+        "the box on its left, then press the trash icon. "
+        "After typing in a cell, press Enter before you press Save."
+    )
+    with st.form("edit_legend_career_form"):
+        edited = st.data_editor(
+            table,
+            num_rows="dynamic",
+            hide_index=True,
+            column_order=CAREER_COLUMNS,
+            column_config={
+                "school": st.column_config.TextColumn("School", max_chars=100),
+                "team": st.column_config.TextColumn(
+                    "Team", max_chars=100, help="Club or youth team, e.g. San Bruno Rams"),
+                # Not required=True: Streamlit quietly DROPS a new row that is
+                # missing a required cell, so the user's row would vanish.
+                # The backend checks sport and answers "Row N: pick a sport".
+                "sport": st.column_config.SelectboxColumn(
+                    "Sport", options=SPORTS),
+                "level": st.column_config.SelectboxColumn(
+                    "Level", options=CAREER_LEVELS),
+                "yearsStart": st.column_config.NumberColumn(
+                    "Start year", min_value=1900, max_value=max_year, step=1, format="%d"),
+                "yearsEnd": st.column_config.NumberColumn(
+                    "End year", min_value=1900, max_value=max_year, step=1, format="%d"),
+            },
+        )
+        saved = st.form_submit_button("Save Career History")
+
+    if saved:
+        before = _career_rows(table)
+        after  = _career_rows(edited)
+        if after == before:
+            # Usually means a typed cell wasn't committed (no Enter) yet.
+            st.info("No changes to save. If you just typed in a cell, "
+                    "press Enter, then Save again.")
+            return
+        # Send the WHOLE list. The backend replaces it and checks every row.
+        _patch(legend_id, {"onTheField": {"careerHistory": after}}, user)
 
 
 # ==================================================================
