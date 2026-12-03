@@ -289,8 +289,7 @@ router.patch('/:id', requireAuth, requireSelf, async (req, res) => {
     await user.save();
 
     // 5. Return updates row minus the password has 
-    const { password: _omit, ...safeUser } = user.toJSON();
-    res.json(safeUser);
+        res.json(sanitizeUser(user));
 
   } catch (err) {
     console.error('PATCH /api/coaches/:id failed:', err);

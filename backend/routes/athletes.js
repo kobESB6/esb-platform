@@ -337,9 +337,7 @@ router.patch('/:id', requireAuth, requireSelf, async (req, res) => {
     await user.save();
 
     // 5. Return the updated row, minus the password hash.
-    const { password: _omit, ...safeUser } = user.toJSON();
-    res.json(safeUser);
-
+        res.json(sanitizeUser(user));
     } catch (err) {
     // Bad value (like a status not on the allowed list) → 400 "your request was wrong",
     // not 500 "the server broke".
